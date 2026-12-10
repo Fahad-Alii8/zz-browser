@@ -1,5 +1,6 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import {
   createContext,
   ReactNode,
@@ -9,8 +10,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { getSiteByAddress } from '../lib/api'
-import { StackEntry } from '../types/web'
+import { getSiteByAddress, recordVisit } from '../lib/api'
+import { StackEntry, VisitHow } from '../types/web'
 
 interface NavState {
   stack: StackEntry[]
@@ -31,7 +32,6 @@ function navReducer(state: NavState, action: NavAction): NavState {
         typeof action.leavingScrollY === 'number'
           ? { ...state.stack[state.cursor], scrollY: action.leavingScrollY }
           : state.stack[state.cursor]
-      // Slice drops forward history when navigating to a new page
       const nextStack = [
         ...state.stack.slice(0, state.cursor),
         updatedCurrent,
@@ -98,7 +98,15 @@ interface BrowserContextValue {
   canGoBack: boolean
   canGoForward: boolean
   isLoading: boolean
-  navigateTo: (rawAddress: string, leavingScrollY?: number) => Promise<void>
+  currentPerson: string
+  setCurrentPerson: (person: string) => void
+  historyOpen: boolean
+  toggleHistory: () => void
+  navigateTo: (
+    rawAddress: string,
+    leavingScrollY?: number,
+    how?: VisitHow,
+  ) => Promise<void>
   goBack: () => void
   goForward: () => void
   goHome: () => void
@@ -108,8 +116,11 @@ interface BrowserContextValue {
 const BrowserContext = createContext<BrowserContextValue | null>(null)
 
 export function BrowserProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const [nav, dispatch] = useReducer(navReducer, INITIAL_STATE)
   const [isLoading, setIsLoading] = useState(false)
+  const [currentPerson, setCurrentPerson] = useState('Elena Brooks')
+  const [historyOpen, setHistoryOpen] = useState(true)
   const reqSeqRef = useRef(0)
 
   const currentEntry = nav.stack[nav.cursor]
@@ -140,7 +151,11 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const navigateTo = useCallback(
-    async (rawAddress: string, leavingScrollY?: number) => {
+    async (
+      rawAddress: string,
+      leavingScrollY?: number,
+      how: VisitHow = 'typed',
+    ) => {
       const trimmed = rawAddress.trim().toLowerCase()
       if (!trimmed || trimmed === 'zz://home' || trimmed === 'home') {
         goHome()
@@ -172,6 +187,13 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
             entryId,
             patch: { kind: 'nowhere', title: `${address} — Nowhere` },
           })
+          await recordVisit({
+            person: currentPerson,
+            address,
+            title: address,
+            how,
+            found: false,
+          })
         } else {
           dispatch({
             type: 'UPDATE_ENTRY',
@@ -183,7 +205,17 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
               site: result.site,
             },
           })
+          await recordVisit({
+            person: currentPerson,
+            address: result.site.address,
+            title: result.site.title,
+            how,
+            found: true,
+          })
         }
+        await queryClient.invalidateQueries({
+          queryKey: ['history', currentPerson],
+        })
       } catch {
         dispatch({
           type: 'UPDATE_ENTRY',
@@ -194,7 +226,7 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
         if (seq === reqSeqRef.current) setIsLoading(false)
       }
     },
-    [goHome],
+    [currentPerson, goHome, queryClient],
   )
 
   const goBack = useCallback(() => {
@@ -215,6 +247,10 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'UPDATE_SCROLL', entryId, scrollY })
   }, [])
 
+  const toggleHistory = useCallback(() => {
+    setHistoryOpen((prev) => !prev)
+  }, [])
+
   return (
     <BrowserContext.Provider
       value={{
@@ -222,6 +258,10 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
         canGoBack,
         canGoForward,
         isLoading,
+        currentPerson,
+        setCurrentPerson,
+        historyOpen,
+        toggleHistory,
         navigateTo,
         goBack,
         goForward,

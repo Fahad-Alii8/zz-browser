@@ -1,4 +1,10 @@
-import { SiteDetail, SitePreview } from '../types/web'
+import {
+  PersonItem,
+  SiteDetail,
+  SitePreview,
+  VisitHow,
+  VisitItem,
+} from '../types/web'
 
 export async function getSites(): Promise<SitePreview[]> {
   const res = await fetch('/api/sites')
@@ -11,12 +17,36 @@ export async function getSiteByAddress(
   address: string,
 ): Promise<{ found: true; site: SiteDetail } | { found: false }> {
   const res = await fetch(`/api/sites/${encodeURIComponent(address)}`)
-  if (res.status === 404) {
-    return { found: false }
-  }
-  if (!res.ok) {
-    throw new Error('Failed to load site')
-  }
+  if (res.status === 404) return { found: false }
+  if (!res.ok) throw new Error('Failed to load site')
   const data = (await res.json()) as { site: SiteDetail }
   return { found: true, site: data.site }
+}
+
+export async function getPeople(): Promise<PersonItem[]> {
+  const res = await fetch('/api/people')
+  if (!res.ok) throw new Error('Failed to load people')
+  const data = (await res.json()) as { people?: PersonItem[] }
+  return Array.isArray(data.people) ? data.people : []
+}
+
+export async function getHistory(person: string): Promise<VisitItem[]> {
+  const res = await fetch(`/api/history?person=${encodeURIComponent(person)}`)
+  if (!res.ok) throw new Error('Failed to load history')
+  const data = (await res.json()) as { visits?: VisitItem[] }
+  return Array.isArray(data.visits) ? data.visits : []
+}
+
+export async function recordVisit(payload: {
+  person: string
+  address: string
+  title: string
+  how: VisitHow
+  found: boolean
+}): Promise<void> {
+  await fetch('/api/visits', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
 }

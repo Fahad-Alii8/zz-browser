@@ -10,18 +10,28 @@ import {
   Search,
 } from 'lucide-react'
 import { useBrowser } from '../context/BrowserContext'
-
+import { useQuery } from '@tanstack/react-query'
+import { getPeople } from '../lib/api'
 export function BrowserNavbar() {
   const {
     currentEntry,
     canGoBack,
     canGoForward,
     isLoading,
+    currentPerson,
+    setCurrentPerson,
+    historyOpen,
+    toggleHistory,
     navigateTo,
     goBack,
     goForward,
     goHome,
   } = useBrowser()
+
+  const { data: people = [] } = useQuery({
+    queryKey: ['people'],
+    queryFn: getPeople,
+  })
 
   const [addressDraft, setAddressDraft] = useState(currentEntry.address)
 
@@ -120,34 +130,30 @@ export function BrowserNavbar() {
             </span>
           )}
         </form>
-
-        <div className="hidden md:flex relative w-56 shrink-0">
-          <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            readOnly
-            placeholder="Search prose…"
-            aria-label="Search pages"
-            className="w-full h-9 pl-8 pr-3 bg-white border border-zinc-200 rounded-lg text-xs text-zinc-900 placeholder:text-zinc-400"
-          />
-        </div>
       </div>
 
       {/* Right: Person Picker, History, Publish (wired in Steps 4 & 5) */}
       <div className="flex items-center gap-2.5 shrink-0">
         <select
           aria-label="Browsing as"
-          defaultValue=""
-          className="h-9 px-2.5 bg-white border border-zinc-200 rounded-lg text-xs font-medium text-zinc-700"
+          value={currentPerson}
+          onChange={(e) => setCurrentPerson(e.target.value)}
+          className="h-9 px-2.5 bg-white border border-zinc-200 rounded-lg text-xs font-medium text-zinc-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-600/20"
         >
-          <option value="" disabled>
-            Browsing as…
-          </option>
+          {people.map((person) => (
+            <option key={person.slug} value={person.name}>
+              {person.name}
+            </option>
+          ))}
         </select>
-
         <button
           type="button"
-          className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border border-zinc-900 bg-zinc-900 text-white text-xs font-medium whitespace-nowrap"
+          onClick={toggleHistory}
+          className={`h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border text-xs font-medium whitespace-nowrap cursor-pointer ${
+            historyOpen
+              ? 'bg-zinc-900 text-white border-zinc-900'
+              : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+          }`}
         >
           <History className="w-3.5 h-3.5" />
           <span>History</span>
