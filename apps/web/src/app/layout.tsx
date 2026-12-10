@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { DM_Sans, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google'
 import './globals.css'
+import { Providers } from '@/components/Providers'
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -37,7 +38,7 @@ export default function RootLayout({
       className={`${plusJakarta.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
     >
       <body className="bg-[#F4F4F2] text-zinc-900 antialiased font-sans">
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   )

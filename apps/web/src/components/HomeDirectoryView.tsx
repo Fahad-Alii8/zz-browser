@@ -1,6 +1,19 @@
-import { FilePlus2, Globe, Search } from 'lucide-react'
+'use client'
+
+import { useQuery } from '@tanstack/react-query'
+import { ArrowUpRight, FilePlus2, Globe, Search } from 'lucide-react'
+import { getSites } from '../lib/api'
 
 export function HomeDirectoryView() {
+  const {
+    data: sites = [],
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ['sites'],
+    queryFn: getSites,
+  })
+
   return (
     <div className="max-w-5xl mx-auto px-6 py-10">
       {/* Header + Search Bar + Action Buttons */}
@@ -42,16 +55,64 @@ export function HomeDirectoryView() {
         </div>
       </div>
 
-      {/* Empty Skeleton Placeholder for Sites Directory */}
-      <div className="bg-white border border-dashed border-zinc-300 rounded-xl p-10 text-center">
-        <Globe className="w-6 h-6 text-zinc-400 mx-auto mb-3" />
-        <h2 className="text-sm font-semibold text-zinc-900 mb-1">
-          Published Sites Directory
-        </h2>
-        <p className="text-xs text-zinc-500 max-w-md mx-auto">
-          No sites loaded yet.
-        </p>
+      {/* Count */}
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-sm font-semibold text-zinc-700">Published Sites</h2>
+        <span className="text-xs font-mono text-zinc-500 tabular-nums">
+          {sites.length} sites
+        </span>
       </div>
+
+      {/* States */}
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-32 bg-white border border-zinc-200 rounded-lg animate-pulse"
+            />
+          ))}
+        </div>
+      ) : isError ? (
+        <div className="bg-white border border-red-200 rounded-xl p-8 text-center text-xs text-red-700">
+          Could not connect to API. Make sure the NestJS server is running on
+          port 4000.
+        </div>
+      ) : sites.length === 0 ? (
+        <div className="bg-white border border-dashed border-zinc-300 rounded-xl p-10 text-center">
+          <Globe className="w-6 h-6 text-zinc-400 mx-auto mb-3" />
+          <p className="text-xs text-zinc-500">
+            No sites found. Run npm run seed first.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {sites.map((site) => (
+            <div
+              key={site.address}
+              className="bg-white border border-zinc-200 rounded-lg p-5 hover:border-zinc-400 transition-colors"
+            >
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="font-mono text-xs text-blue-700">
+                  {site.address}
+                </span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-zinc-400" />
+              </div>
+              <h3 className="text-base font-semibold text-zinc-900 mb-1.5">
+                {site.title}
+              </h3>
+              <p className="text-sm text-zinc-600 line-clamp-2 mb-3">
+                {site.excerpt}
+              </p>
+              <div className="text-xs text-zinc-500 flex items-center gap-2 pt-2.5 border-t border-zinc-100">
+                <span>By {site.author}</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{site.outgoingCount} links</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
