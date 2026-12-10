@@ -1,7 +1,18 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
+import { PersonSchema } from './schemas/person.schema.js';
 import { SiteSchema } from './schemas/site.schema.js';
+import { VisitHow, VisitSchema } from './schemas/visit.schema.js';
 import { SanitizeService } from './sites/sanitize.service.js';
+
+const SEED_PEOPLE = [
+  { slug: 'elena-brooks', name: 'Elena Brooks', role: 'Digital Illustrator' },
+  { slug: 'daniel-foster', name: 'Daniel Foster', role: 'Color Theorist' },
+  { slug: 'marcus-reed', name: 'Marcus Reed', role: 'Archivist' },
+  { slug: 'aisha-rahman', name: 'Aisha Rahman', role: 'Signal Listener' },
+  { slug: 'ryan-mitchell', name: 'Ryan Mitchell', role: 'Systems Engineer' },
+  { slug: 'sophia-chen', name: 'Sophia Chen', role: 'Frontend & DB Writer' },
+];
 
 const SEED_SITES = [
   {
@@ -124,10 +135,336 @@ const SEED_SITES = [
   },
 ];
 
+const BASE_TIME_MS = Date.parse('2026-12-10T11:00:00.000Z');
+
+const RAW_VISITS: {
+  person: string;
+  address: string;
+  title: string;
+  how: VisitHow;
+  found: boolean;
+  offsetMins: number;
+}[] = [
+  {
+    person: 'Elena Brooks',
+    address: 'pixelgarden.zz',
+    title: 'Pixel Garden — Digital Art Journal',
+    how: 'typed',
+    found: true,
+    offsetMins: 2,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'colorlab.zz',
+    title: 'The Color Laboratory',
+    how: 'link',
+    found: true,
+    offsetMins: 6,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'sketchbook.zz',
+    title: 'The Daily Sketchbook',
+    how: 'link',
+    found: true,
+    offsetMins: 10,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'pixelgarden.zz',
+    title: 'Pixel Garden — Digital Art Journal',
+    how: 'link',
+    found: true,
+    offsetMins: 14,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'forgotten-gallery.zz',
+    title: 'forgotten-gallery.zz',
+    how: 'link',
+    found: false,
+    offsetMins: 17,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'nightarchive.zz',
+    title: 'The Night Archive',
+    how: 'typed',
+    found: true,
+    offsetMins: 22,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'signalroom.zz',
+    title: 'Signals from Somewhere',
+    how: 'link',
+    found: true,
+    offsetMins: 26,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'lostletters.zz',
+    title: 'Letters Never Delivered',
+    how: 'search',
+    found: true,
+    offsetMins: 32,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'opensource-notes.zz',
+    title: 'Open Source Developer Notes',
+    how: 'typed',
+    found: true,
+    offsetMins: 39,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'javascript-lab.zz',
+    title: 'JavaScript Experiment Lab',
+    how: 'link',
+    found: true,
+    offsetMins: 44,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'database-corner.zz',
+    title: 'The Database Corner',
+    how: 'link',
+    found: true,
+    offsetMins: 49,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'react-journal.zz',
+    title: 'React Development Journal',
+    how: 'search',
+    found: true,
+    offsetMins: 54,
+  },
+  {
+    person: 'Elena Brooks',
+    address: 'pixelgarden.zz',
+    title: 'Pixel Garden — Digital Art Journal',
+    how: 'history',
+    found: true,
+    offsetMins: 58,
+  },
+
+  {
+    person: 'Marcus Reed',
+    address: 'nightarchive.zz',
+    title: 'The Night Archive',
+    how: 'typed',
+    found: true,
+    offsetMins: 4,
+  },
+  {
+    person: 'Marcus Reed',
+    address: 'lostletters.zz',
+    title: 'Letters Never Delivered',
+    how: 'link',
+    found: true,
+    offsetMins: 11,
+  },
+  {
+    person: 'Marcus Reed',
+    address: 'signalroom.zz',
+    title: 'Signals from Somewhere',
+    how: 'link',
+    found: true,
+    offsetMins: 18,
+  },
+  {
+    person: 'Marcus Reed',
+    address: 'nightarchive.zz',
+    title: 'The Night Archive',
+    how: 'link',
+    found: true,
+    offsetMins: 24,
+  },
+  {
+    person: 'Marcus Reed',
+    address: 'silent-station.zz',
+    title: 'silent-station.zz',
+    how: 'link',
+    found: false,
+    offsetMins: 28,
+  },
+  {
+    person: 'Marcus Reed',
+    address: 'lostletters.zz',
+    title: 'Letters Never Delivered',
+    how: 'history',
+    found: true,
+    offsetMins: 52,
+  },
+
+  {
+    person: 'Sophia Chen',
+    address: 'opensource-notes.zz',
+    title: 'Open Source Developer Notes',
+    how: 'typed',
+    found: true,
+    offsetMins: 8,
+  },
+  {
+    person: 'Sophia Chen',
+    address: 'database-corner.zz',
+    title: 'The Database Corner',
+    how: 'link',
+    found: true,
+    offsetMins: 15,
+  },
+  {
+    person: 'Sophia Chen',
+    address: 'javascript-lab.zz',
+    title: 'JavaScript Experiment Lab',
+    how: 'link',
+    found: true,
+    offsetMins: 23,
+  },
+  {
+    person: 'Sophia Chen',
+    address: 'opensource-notes.zz',
+    title: 'Open Source Developer Notes',
+    how: 'link',
+    found: true,
+    offsetMins: 31,
+  },
+  {
+    person: 'Sophia Chen',
+    address: 'react-journal.zz',
+    title: 'React Development Journal',
+    how: 'link',
+    found: true,
+    offsetMins: 40,
+  },
+  {
+    person: 'Sophia Chen',
+    address: 'database-corner.zz',
+    title: 'The Database Corner',
+    how: 'history',
+    found: true,
+    offsetMins: 55,
+  },
+
+  // Ryan Mitchell
+  {
+    person: 'Ryan Mitchell',
+    address: 'opensource-notes.zz',
+    title: 'Open Source Developer Notes',
+    how: 'typed',
+    found: true,
+    offsetMins: 9,
+  },
+  {
+    person: 'Ryan Mitchell',
+    address: 'javascript-lab.zz',
+    title: 'JavaScript Experiment Lab',
+    how: 'link',
+    found: true,
+    offsetMins: 19,
+  },
+  {
+    person: 'Ryan Mitchell',
+    address: 'database-corner.zz',
+    title: 'The Database Corner',
+    how: 'link',
+    found: true,
+    offsetMins: 35,
+  },
+  {
+    person: 'Ryan Mitchell',
+    address: 'react-journal.zz',
+    title: 'React Development Journal',
+    how: 'search',
+    found: true,
+    offsetMins: 47,
+  },
+
+  // Daniel Foster
+  {
+    person: 'Daniel Foster',
+    address: 'colorlab.zz',
+    title: 'The Color Laboratory',
+    how: 'typed',
+    found: true,
+    offsetMins: 13,
+  },
+  {
+    person: 'Daniel Foster',
+    address: 'sketchbook.zz',
+    title: 'The Daily Sketchbook',
+    how: 'link',
+    found: true,
+    offsetMins: 27,
+  },
+  {
+    person: 'Daniel Foster',
+    address: 'pixelgarden.zz',
+    title: 'Pixel Garden — Digital Art Journal',
+    how: 'link',
+    found: true,
+    offsetMins: 42,
+  },
+  {
+    person: 'Daniel Foster',
+    address: 'colorlab.zz',
+    title: 'The Color Laboratory',
+    how: 'history',
+    found: true,
+    offsetMins: 56,
+  },
+
+  // Aisha Rahman
+  {
+    person: 'Aisha Rahman',
+    address: 'signalroom.zz',
+    title: 'Signals from Somewhere',
+    how: 'typed',
+    found: true,
+    offsetMins: 16,
+  },
+  {
+    person: 'Aisha Rahman',
+    address: 'nightarchive.zz',
+    title: 'The Night Archive',
+    how: 'link',
+    found: true,
+    offsetMins: 30,
+  },
+  {
+    person: 'Aisha Rahman',
+    address: 'lostletters.zz',
+    title: 'Letters Never Delivered',
+    how: 'link',
+    found: true,
+    offsetMins: 45,
+  },
+  {
+    person: 'Aisha Rahman',
+    address: 'silent-station.zz',
+    title: 'silent-station.zz',
+    how: 'typed',
+    found: false,
+    offsetMins: 51,
+  },
+];
+
 async function runSeed() {
   await mongoose.connect(process.env.MONGODB_URI!);
   const SiteModel = mongoose.model('Site', SiteSchema);
+  const PersonModel = mongoose.model('Person', PersonSchema);
+  const VisitModel = mongoose.model('Visit', VisitSchema);
   const sanitizer = new SanitizeService();
+
+  for (const person of SEED_PEOPLE) {
+    await PersonModel.updateOne(
+      { slug: person.slug },
+      { $set: person },
+      { upsert: true },
+    );
+  }
 
   for (const item of SEED_SITES) {
     const { sanitizedHtml, bodyText, outgoingLinks } = sanitizer.clean(
@@ -150,8 +487,32 @@ async function runSeed() {
     );
   }
 
-  const total = await SiteModel.countDocuments();
-  console.log(`Seed complete. Total sites in DB: ${total}`);
+  for (let i = 0; i < RAW_VISITS.length; i++) {
+    const visit = RAW_VISITS[i];
+    const seedKey = `seed-visit-${String(i + 1).padStart(3, '0')}`;
+    await VisitModel.updateOne(
+      { seedKey },
+      {
+        $set: {
+          seedKey,
+          person: visit.person,
+          address: visit.address,
+          title: visit.title,
+          how: visit.how,
+          found: visit.found,
+          timestamp: new Date(BASE_TIME_MS + visit.offsetMins * 60_000),
+        },
+      },
+      { upsert: true },
+    );
+  }
+
+  const totalSites = await SiteModel.countDocuments();
+  const totalPeople = await PersonModel.countDocuments();
+  const totalVisits = await VisitModel.countDocuments();
+  console.log(
+    `Seed complete. Sites: ${totalSites}, People: ${totalPeople}, Visits: ${totalVisits}`,
+  );
   await mongoose.disconnect();
 }
 
