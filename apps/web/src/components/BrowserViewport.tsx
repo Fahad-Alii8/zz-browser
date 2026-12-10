@@ -5,6 +5,7 @@ import { useBrowser } from '../context/BrowserContext'
 import { HomeDirectoryView } from './HomeDirectoryView'
 import { NowhereView } from './NowhereView'
 import { SandboxedPageFrame } from './SandboxedPageFrame'
+import { SearchView } from './SearchView'
 
 export function BrowserViewport() {
   const { currentEntry, isLoading, updateScroll } = useBrowser()
@@ -31,7 +32,6 @@ export function BrowserViewport() {
 
     return (
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-white">
-        {/* Thin 36px metadata strip */}
         <div className="h-9 shrink-0 bg-zinc-50 border-b border-zinc-200 px-4 flex items-center gap-2 text-xs text-zinc-600 truncate">
           <span className="font-medium text-zinc-900 truncate">
             {currentEntry.site.title}
@@ -64,6 +64,14 @@ export function BrowserViewport() {
       className="flex-1 overflow-y-auto bg-[#F4F4F2]"
     >
       {currentEntry.kind === 'home' && <HomeDirectoryView />}
+      {currentEntry.kind === 'search' && (
+        <SearchView
+          key={currentEntry.id}
+          query={currentEntry.query ?? ''}
+          results={currentEntry.searchResults ?? []}
+          totalSites={currentEntry.totalSites ?? 0}
+        />
+      )}
       {currentEntry.kind === 'nowhere' && (
         <NowhereView address={currentEntry.address} />
       )}

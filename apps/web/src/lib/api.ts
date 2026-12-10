@@ -1,5 +1,6 @@
 import {
   PersonItem,
+  SearchResult,
   SiteDetail,
   SitePreview,
   VisitHow,
@@ -49,4 +50,13 @@ export async function recordVisit(payload: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
+}
+export async function searchSites(query: string): Promise<{
+  query: string
+  results: SearchResult[]
+  totalSites: number
+}> {
+  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`)
+  if (!res.ok) throw new Error('Search failed')
+  return res.json()
 }

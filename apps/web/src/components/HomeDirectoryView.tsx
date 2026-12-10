@@ -2,11 +2,14 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { ArrowUpRight, FilePlus2, Globe, Search } from 'lucide-react'
+import { SyntheticEvent, useState } from 'react'
 import { useBrowser } from '../context/BrowserContext'
 import { getSites } from '../lib/api'
 
 export function HomeDirectoryView() {
-  const { navigateTo } = useBrowser()
+  const { navigateTo, navigateToSearch } = useBrowser()
+  const [query, setQuery] = useState('')
+
   const {
     data: sites = [],
     isLoading,
@@ -15,6 +18,11 @@ export function HomeDirectoryView() {
     queryKey: ['sites'],
     queryFn: getSites,
   })
+
+  const handleSearch = (e: SyntheticEvent) => {
+    e.preventDefault()
+    void navigateToSearch(query)
+  }
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-10">
@@ -28,31 +36,33 @@ export function HomeDirectoryView() {
         </p>
 
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-          <div className="relative flex-1 max-w-xl">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              readOnly
-              placeholder="Search prose across every .zz page…"
-              className="w-full h-10 pl-10 pr-4 bg-white border border-zinc-300 rounded-lg text-sm text-zinc-900 placeholder:text-zinc-400"
-            />
-          </div>
+          <form onSubmit={handleSearch} className="flex flex-1 max-w-xl gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search prose across every .zz page…"
+                className="w-full h-10 pl-10 pr-4 bg-white border border-zinc-300 rounded-lg text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+            </div>
 
-          <div className="flex items-center gap-2 shrink-0">
             <button
-              type="button"
-              className="h-10 px-4 bg-zinc-900 text-white text-xs font-medium rounded-lg whitespace-nowrap"
+              type="submit"
+              className="h-10 px-4 bg-zinc-900 text-white text-xs font-medium rounded-lg whitespace-nowrap hover:bg-zinc-800 shrink-0 cursor-pointer"
             >
               Search Web
             </button>
-            <button
-              type="button"
-              className="h-10 px-4 inline-flex items-center gap-1.5 bg-white border border-zinc-300 text-zinc-800 text-xs font-medium rounded-lg whitespace-nowrap"
-            >
-              <FilePlus2 className="w-3.5 h-3.5" />
-              <span>Publish a Site</span>
-            </button>
-          </div>
+          </form>
+
+          <button
+            type="button"
+            className="h-10 px-4 inline-flex items-center justify-center gap-1.5 bg-white border border-zinc-300 text-zinc-800 text-xs font-medium rounded-lg whitespace-nowrap hover:bg-zinc-50 shrink-0 cursor-pointer"
+          >
+            <FilePlus2 className="w-3.5 h-3.5" />
+            <span>Publish a Site</span>
+          </button>
         </div>
       </div>
 
@@ -90,7 +100,7 @@ export function HomeDirectoryView() {
             <button
               key={site.address}
               type="button"
-              onClick={() => void navigateTo(site.address)}
+              onClick={() => void navigateTo(site.address, undefined, 'link')}
               className="group text-left bg-white border border-zinc-200 rounded-lg p-5 hover:border-zinc-400 transition-colors cursor-pointer"
             >
               <div className="flex items-center justify-between mb-1.5">

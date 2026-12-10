@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { getSiteByAddress, recordVisit } from '../lib/api'
+import { getSiteByAddress, recordVisit, searchSites } from '../lib/api'
 import { StackEntry, VisitHow } from '../types/web'
 
 interface NavState {
@@ -107,6 +107,7 @@ interface BrowserContextValue {
     leavingScrollY?: number,
     how?: VisitHow,
   ) => Promise<void>
+  navigateToSearch: (rawQuery: string, leavingScrollY?: number) => Promise<void>
   goBack: () => void
   goForward: () => void
   goHome: () => void
@@ -251,6 +252,51 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
     setHistoryOpen((prev) => !prev)
   }, [])
 
+  const navigateToSearch = useCallback(
+    async (rawQuery: string, leavingScrollY?: number) => {
+      const query = rawQuery.trim()
+      const entryId = `search-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      const seq = ++reqSeqRef.current
+
+      dispatch({
+        type: 'PUSH',
+        leavingScrollY,
+        entry: {
+          id: entryId,
+          kind: 'search',
+          address: query
+            ? `zz://search?q=${encodeURIComponent(query)}`
+            : 'zz://search',
+          title: query ? `Search: ${query}` : 'Search',
+          query,
+          searchResults: [],
+          totalSites: 0,
+          scrollY: 0,
+        },
+      })
+
+      if (!query) {
+        setIsLoading(false)
+        return
+      }
+
+      setIsLoading(true)
+      try {
+        const data = await searchSites(query)
+        dispatch({
+          type: 'UPDATE_ENTRY',
+          entryId,
+          patch: {
+            searchResults: data.results,
+            totalSites: data.totalSites,
+          },
+        })
+      } finally {
+        if (seq === reqSeqRef.current) setIsLoading(false)
+      }
+    },
+    [],
+  )
   return (
     <BrowserContext.Provider
       value={{
@@ -259,6 +305,7 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
         canGoForward,
         isLoading,
         currentPerson,
+
         setCurrentPerson,
         historyOpen,
         toggleHistory,
@@ -267,6 +314,7 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
         goForward,
         goHome,
         updateScroll,
+        navigateToSearch,
       }}
     >
       {children}
