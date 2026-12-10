@@ -1,91 +1,153 @@
+'use client'
+
+import { SyntheticEvent, useEffect, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  CornerDownLeft,
-  Globe,
   History,
   Home,
   Plus,
-  UserCircle2,
+  Search,
 } from 'lucide-react'
-
-const navButton =
-  'w-8 h-8 flex items-center justify-center rounded-lg transition-colors'
+import { useBrowser } from '../context/BrowserContext'
 
 export function BrowserNavbar() {
-  return (
-    <header className="h-16 shrink-0 bg-white/90 backdrop-blur border-b border-zinc-200/80 px-5 flex items-center gap-6">
-      {/* Left: Brand and navigation */}
-      <div className="flex items-center gap-4 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center font-mono text-xs font-bold tracking-tighter shadow-sm">
-            zz
-          </div>
-          <span className="font-mono text-sm font-semibold tracking-tight text-zinc-900">
-            zz-browser
-          </span>
-        </div>
+  const {
+    currentEntry,
+    canGoBack,
+    canGoForward,
+    isLoading,
+    navigateTo,
+    goBack,
+    goForward,
+    goHome,
+  } = useBrowser()
 
-        <div className="flex items-center gap-0.5 bg-zinc-100 rounded-xl p-1">
+  const [addressDraft, setAddressDraft] = useState(currentEntry.address)
+
+  useEffect(() => {
+    setAddressDraft(currentEntry.address)
+  }, [currentEntry.address, currentEntry.id])
+
+  const handleAddressSubmit = (e: SyntheticEvent) => {
+    e.preventDefault()
+    const target = addressDraft.trim()
+    if (!target) return
+    void navigateTo(target)
+  }
+
+  const statusLabel = isLoading
+    ? 'Loading…'
+    : addressDraft.trim() !== currentEntry.address
+      ? 'Typed'
+      : currentEntry.kind === 'nowhere'
+        ? 'Nowhere'
+        : currentEntry.kind === 'site'
+          ? 'Shown'
+          : undefined
+
+  return (
+    <header className="h-14 shrink-0 bg-white border-b border-zinc-200 px-4 flex items-center justify-between gap-4">
+      {/* Left: Brand & Back / Forward / Home */}
+      <div className="flex items-center gap-3 shrink-0">
+        <button
+          type="button"
+          onClick={goHome}
+          className="font-mono text-base font-bold tracking-tight text-zinc-900 hover:text-blue-700 transition-colors cursor-pointer"
+        >
+          zz-browser
+        </button>
+
+        <div className="flex items-center gap-1 pl-2 border-l border-zinc-200">
           <button
             type="button"
+            onClick={goBack}
+            disabled={!canGoBack}
             aria-label="Back"
-            className={`${navButton} text-zinc-400 hover:bg-white hover:text-zinc-700 hover:shadow-sm`}
+            title="Back"
+            className="w-8 h-8 flex items-center justify-center rounded-md text-zinc-700 hover:bg-zinc-100 disabled:text-zinc-300 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
+
           <button
             type="button"
+            onClick={goForward}
+            disabled={!canGoForward}
             aria-label="Forward"
-            className={`${navButton} text-zinc-400 hover:bg-white hover:text-zinc-700 hover:shadow-sm`}
+            title="Forward"
+            className="w-8 h-8 flex items-center justify-center rounded-md text-zinc-700 hover:bg-zinc-100 disabled:text-zinc-300 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default"
           >
             <ArrowRight className="w-4 h-4" />
           </button>
+
           <button
             type="button"
+            onClick={goHome}
             aria-label="Home"
-            className={`${navButton} text-zinc-600 hover:bg-white hover:text-zinc-900 hover:shadow-sm`}
+            title="Home Directory"
+            className="w-8 h-8 flex items-center justify-center rounded-md text-zinc-700 hover:bg-zinc-100 cursor-pointer"
           >
             <Home className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Center: Address bar */}
-      <div className="flex-1 flex justify-center min-w-0">
-        <div className="relative w-full max-w-2xl">
-          <Globe className="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+      {/* Center: Working Address Bar + Placeholder Search */}
+      <div className="flex-1 flex items-center gap-2 min-w-0 max-w-3xl">
+        <form
+          onSubmit={handleAddressSubmit}
+          className="flex-1 relative min-w-0"
+        >
+          <input
+            type="text"
+            value={addressDraft}
+            onChange={(e) => setAddressDraft(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            placeholder="Enter .zz address (e.g. pixelgarden.zz)"
+            aria-label="Address bar"
+            className="w-full h-9 pl-3.5 pr-24 bg-zinc-100 border border-zinc-200 rounded-lg font-mono text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+          />
+          {statusLabel && (
+            <span
+              className={`absolute right-3 top-1/2 -translate-y-1/2 text-[11px] pointer-events-none ${
+                statusLabel === 'Nowhere'
+                  ? 'text-amber-700 font-medium'
+                  : 'text-zinc-500'
+              }`}
+            >
+              {statusLabel}
+            </span>
+          )}
+        </form>
+
+        <div className="hidden md:flex relative w-56 shrink-0">
+          <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             readOnly
-            placeholder="Enter .zz address (e.g. tidepool.zz)"
-            aria-label="Address bar"
-            className="w-full h-10 pl-11 pr-14 bg-zinc-100 hover:bg-zinc-100/70 border border-transparent focus:bg-white focus:border-zinc-300 focus:ring-4 focus:ring-zinc-900/5 rounded-full font-mono text-xs sm:text-[13px] text-zinc-900 placeholder:text-zinc-400 outline-none transition"
+            placeholder="Search prose…"
+            aria-label="Search pages"
+            className="w-full h-9 pl-8 pr-3 bg-white border border-zinc-200 rounded-lg text-xs text-zinc-900 placeholder:text-zinc-400"
           />
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded-md bg-white border border-zinc-200 text-zinc-400 pointer-events-none">
-            <CornerDownLeft className="w-3 h-3" />
-          </div>
         </div>
       </div>
 
-      {/* Right: Person picker, history, publish */}
-      <div className="flex items-center gap-2 shrink-0">
-        <div className="relative">
-          <UserCircle2 className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <select
-            aria-label="Browsing as"
-            defaultValue=""
-            className="h-9 pl-9 pr-8 bg-white border border-zinc-200 hover:border-zinc-300 rounded-lg text-xs font-medium text-zinc-700 outline-none focus:ring-4 focus:ring-zinc-900/5 transition cursor-pointer"
-          >
-            <option value="" disabled>
-              Browsing as…
-            </option>
-          </select>
-        </div>
+      {/* Right: Person Picker, History, Publish (wired in Steps 4 & 5) */}
+      <div className="flex items-center gap-2.5 shrink-0">
+        <select
+          aria-label="Browsing as"
+          defaultValue=""
+          className="h-9 px-2.5 bg-white border border-zinc-200 rounded-lg text-xs font-medium text-zinc-700"
+        >
+          <option value="" disabled>
+            Browsing as…
+          </option>
+        </select>
 
         <button
           type="button"
-          className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-white border border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50 text-zinc-800 text-xs font-medium whitespace-nowrap transition"
+          className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border border-zinc-900 bg-zinc-900 text-white text-xs font-medium whitespace-nowrap"
         >
           <History className="w-3.5 h-3.5" />
           <span>History</span>
@@ -93,7 +155,7 @@ export function BrowserNavbar() {
 
         <button
           type="button"
-          className="h-9 px-4 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold whitespace-nowrap shadow-sm shadow-indigo-600/20 transition"
+          className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Publish</span>

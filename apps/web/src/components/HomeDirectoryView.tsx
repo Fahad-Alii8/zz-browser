@@ -2,9 +2,11 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { ArrowUpRight, FilePlus2, Globe, Search } from 'lucide-react'
+import { useBrowser } from '../context/BrowserContext'
 import { getSites } from '../lib/api'
 
 export function HomeDirectoryView() {
+  const { navigateTo } = useBrowser()
   const {
     data: sites = [],
     isLoading,
@@ -16,14 +18,13 @@ export function HomeDirectoryView() {
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-10">
-      {/* Header + Search Bar + Action Buttons */}
       <div className="border-b border-zinc-200 pb-8 mb-8">
         <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 mb-2">
           The .zz Directory
         </h1>
         <p className="text-sm text-zinc-600 max-w-2xl mb-6">
-          Single-page HTML websites living in the database. Browse by address,
-          search across page prose, or publish a new site.
+          Single-page HTML websites living in the database. Click any site
+          below, or enter an address above.
         </p>
 
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
@@ -55,7 +56,6 @@ export function HomeDirectoryView() {
         </div>
       </div>
 
-      {/* Count */}
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-sm font-semibold text-zinc-700">Published Sites</h2>
         <span className="text-xs font-mono text-zinc-500 tabular-nums">
@@ -63,7 +63,6 @@ export function HomeDirectoryView() {
         </span>
       </div>
 
-      {/* States */}
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -88,17 +87,19 @@ export function HomeDirectoryView() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {sites.map((site) => (
-            <div
+            <button
               key={site.address}
-              className="bg-white border border-zinc-200 rounded-lg p-5 hover:border-zinc-400 transition-colors"
+              type="button"
+              onClick={() => void navigateTo(site.address)}
+              className="group text-left bg-white border border-zinc-200 rounded-lg p-5 hover:border-zinc-400 transition-colors cursor-pointer"
             >
               <div className="flex items-center justify-between mb-1.5">
                 <span className="font-mono text-xs text-blue-700">
                   {site.address}
                 </span>
-                <ArrowUpRight className="w-3.5 h-3.5 text-zinc-400" />
+                <ArrowUpRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-700" />
               </div>
-              <h3 className="text-base font-semibold text-zinc-900 mb-1.5">
+              <h3 className="text-base font-semibold text-zinc-900 group-hover:text-blue-700 transition-colors mb-1.5">
                 {site.title}
               </h3>
               <p className="text-sm text-zinc-600 line-clamp-2 mb-3">
@@ -109,7 +110,7 @@ export function HomeDirectoryView() {
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">{site.outgoingCount} links</span>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}

@@ -1,17 +1,14 @@
 import { BrowserNavbar } from '../components/BrowserNavbar'
+import { BrowserViewport } from '../components/BrowserViewport'
 import { HistorySidebar } from '../components/HistorySidebar'
-import { HomeDirectoryView } from '../components/HomeDirectoryView'
 
 export default function HomePage() {
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#F7F7F5] text-zinc-900 antialiased">
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#F4F4F2]">
       <BrowserNavbar />
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        <main className="flex-1 overflow-y-auto">
-          <HomeDirectoryView />
-        </main>
-
+        <BrowserViewport />
         <HistorySidebar />
       </div>
     </div>

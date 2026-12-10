@@ -1,0 +1,241 @@
+'use client'
+
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
+import { getSiteByAddress } from '../lib/api'
+import { StackEntry } from '../types/web'
+
+interface NavState {
+  stack: StackEntry[]
+  cursor: number
+}
+
+type NavAction =
+  | { type: 'PUSH'; entry: StackEntry; leavingScrollY?: number }
+  | { type: 'BACK'; leavingScrollY?: number }
+  | { type: 'FORWARD'; leavingScrollY?: number }
+  | { type: 'UPDATE_ENTRY'; entryId: string; patch: Partial<StackEntry> }
+  | { type: 'UPDATE_SCROLL'; entryId: string; scrollY: number }
+
+function navReducer(state: NavState, action: NavAction): NavState {
+  switch (action.type) {
+    case 'PUSH': {
+      const updatedCurrent =
+        typeof action.leavingScrollY === 'number'
+          ? { ...state.stack[state.cursor], scrollY: action.leavingScrollY }
+          : state.stack[state.cursor]
+      // Slice drops forward history when navigating to a new page
+      const nextStack = [
+        ...state.stack.slice(0, state.cursor),
+        updatedCurrent,
+        action.entry,
+      ]
+      return { stack: nextStack, cursor: nextStack.length - 1 }
+    }
+    case 'BACK': {
+      if (state.cursor <= 0) return state
+      const nextStack = [...state.stack]
+      if (typeof action.leavingScrollY === 'number') {
+        nextStack[state.cursor] = {
+          ...nextStack[state.cursor],
+          scrollY: action.leavingScrollY,
+        }
+      }
+      return { stack: nextStack, cursor: state.cursor - 1 }
+    }
+    case 'FORWARD': {
+      if (state.cursor >= state.stack.length - 1) return state
+      const nextStack = [...state.stack]
+      if (typeof action.leavingScrollY === 'number') {
+        nextStack[state.cursor] = {
+          ...nextStack[state.cursor],
+          scrollY: action.leavingScrollY,
+        }
+      }
+      return { stack: nextStack, cursor: state.cursor + 1 }
+    }
+    case 'UPDATE_ENTRY': {
+      const idx = state.stack.findIndex((e) => e.id === action.entryId)
+      if (idx === -1) return state
+      const nextStack = [...state.stack]
+      nextStack[idx] = { ...nextStack[idx], ...action.patch }
+      return { ...state, stack: nextStack }
+    }
+    case 'UPDATE_SCROLL': {
+      const idx = state.stack.findIndex((e) => e.id === action.entryId)
+      if (idx === -1) return state
+      const nextStack = [...state.stack]
+      nextStack[idx] = { ...nextStack[idx], scrollY: action.scrollY }
+      return { ...state, stack: nextStack }
+    }
+    default:
+      return state
+  }
+}
+
+const INITIAL_STATE: NavState = {
+  stack: [
+    {
+      id: 'initial-home',
+      kind: 'home',
+      address: 'zz://home',
+      title: 'The .zz Directory',
+      scrollY: 0,
+    },
+  ],
+  cursor: 0,
+}
+
+interface BrowserContextValue {
+  currentEntry: StackEntry
+  canGoBack: boolean
+  canGoForward: boolean
+  isLoading: boolean
+  navigateTo: (rawAddress: string, leavingScrollY?: number) => Promise<void>
+  goBack: () => void
+  goForward: () => void
+  goHome: () => void
+  updateScroll: (entryId: string, scrollY: number) => void
+}
+
+const BrowserContext = createContext<BrowserContextValue | null>(null)
+
+export function BrowserProvider({ children }: { children: ReactNode }) {
+  const [nav, dispatch] = useReducer(navReducer, INITIAL_STATE)
+  const [isLoading, setIsLoading] = useState(false)
+  const reqSeqRef = useRef(0)
+
+  const currentEntry = nav.stack[nav.cursor]
+  const canGoBack = nav.cursor > 0
+  const canGoForward = nav.cursor < nav.stack.length - 1
+
+  const normalize = (raw: string) =>
+    raw
+      .trim()
+      .toLowerCase()
+      .replace(/^(https?:\/\/|zz:\/\/)/, '')
+      .replace(/\/+$/, '')
+      .split('#')[0]
+
+  const goHome = useCallback(() => {
+    reqSeqRef.current += 1
+    setIsLoading(false)
+    dispatch({
+      type: 'PUSH',
+      entry: {
+        id: `nav-${Date.now()}`,
+        kind: 'home',
+        address: 'zz://home',
+        title: 'The .zz Directory',
+        scrollY: 0,
+      },
+    })
+  }, [])
+
+  const navigateTo = useCallback(
+    async (rawAddress: string, leavingScrollY?: number) => {
+      const trimmed = rawAddress.trim().toLowerCase()
+      if (!trimmed || trimmed === 'zz://home' || trimmed === 'home') {
+        goHome()
+        return
+      }
+
+      const address = normalize(trimmed)
+      const entryId = `nav-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      const seq = ++reqSeqRef.current
+
+      dispatch({
+        type: 'PUSH',
+        leavingScrollY,
+        entry: {
+          id: entryId,
+          kind: 'site',
+          address,
+          title: address,
+          scrollY: 0,
+        },
+      })
+
+      setIsLoading(true)
+      try {
+        const result = await getSiteByAddress(address)
+        if (!result.found) {
+          dispatch({
+            type: 'UPDATE_ENTRY',
+            entryId,
+            patch: { kind: 'nowhere', title: `${address} — Nowhere` },
+          })
+        } else {
+          dispatch({
+            type: 'UPDATE_ENTRY',
+            entryId,
+            patch: {
+              kind: 'site',
+              address: result.site.address,
+              title: result.site.title,
+              site: result.site,
+            },
+          })
+        }
+      } catch {
+        dispatch({
+          type: 'UPDATE_ENTRY',
+          entryId,
+          patch: { kind: 'nowhere', title: `${address} — Nowhere` },
+        })
+      } finally {
+        if (seq === reqSeqRef.current) setIsLoading(false)
+      }
+    },
+    [goHome],
+  )
+
+  const goBack = useCallback(() => {
+    if (!canGoBack) return
+    reqSeqRef.current += 1
+    setIsLoading(false)
+    dispatch({ type: 'BACK' })
+  }, [canGoBack])
+
+  const goForward = useCallback(() => {
+    if (!canGoForward) return
+    reqSeqRef.current += 1
+    setIsLoading(false)
+    dispatch({ type: 'FORWARD' })
+  }, [canGoForward])
+
+  const updateScroll = useCallback((entryId: string, scrollY: number) => {
+    dispatch({ type: 'UPDATE_SCROLL', entryId, scrollY })
+  }, [])
+
+  return (
+    <BrowserContext.Provider
+      value={{
+        currentEntry,
+        canGoBack,
+        canGoForward,
+        isLoading,
+        navigateTo,
+        goBack,
+        goForward,
+        goHome,
+        updateScroll,
+      }}
+    >
+      {children}
+    </BrowserContext.Provider>
+  )
+}
+
+export function useBrowser() {
+  const ctx = useContext(BrowserContext)
+  if (!ctx) throw new Error('useBrowser must be used inside BrowserProvider')
+  return ctx
+}
