@@ -102,6 +102,8 @@ interface BrowserContextValue {
   setCurrentPerson: (person: string) => void
   historyOpen: boolean
   toggleHistory: () => void
+  publishInitialAddress: string
+  openPublish: (initialAddress?: string) => void
   navigateTo: (
     rawAddress: string,
     leavingScrollY?: number,
@@ -122,6 +124,7 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(false)
   const [currentPerson, setCurrentPerson] = useState('Elena Brooks')
   const [historyOpen, setHistoryOpen] = useState(true)
+  const [publishInitialAddress, setPublishInitialAddress] = useState('')
   const reqSeqRef = useRef(0)
 
   const currentEntry = nav.stack[nav.cursor]
@@ -151,6 +154,68 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const openPublish = useCallback((initialAddress = '') => {
+    reqSeqRef.current += 1
+    setIsLoading(false)
+    setPublishInitialAddress(initialAddress)
+    dispatch({
+      type: 'PUSH',
+      entry: {
+        id: `publish-${Date.now()}`,
+        kind: 'publish',
+        address: 'zz://publish',
+        title: 'Publish a Site',
+        scrollY: 0,
+      },
+    })
+  }, [])
+
+  const navigateToSearch = useCallback(
+    async (rawQuery: string, leavingScrollY?: number) => {
+      const query = rawQuery.trim()
+      const entryId = `search-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      const seq = ++reqSeqRef.current
+
+      dispatch({
+        type: 'PUSH',
+        leavingScrollY,
+        entry: {
+          id: entryId,
+          kind: 'search',
+          address: query
+            ? `zz://search?q=${encodeURIComponent(query)}`
+            : 'zz://search',
+          title: query ? `Search: ${query}` : 'Search',
+          query,
+          searchResults: [],
+          totalSites: 0,
+          scrollY: 0,
+        },
+      })
+
+      if (!query) {
+        setIsLoading(false)
+        return
+      }
+
+      setIsLoading(true)
+      try {
+        const data = await searchSites(query)
+        dispatch({
+          type: 'UPDATE_ENTRY',
+          entryId,
+          patch: {
+            searchResults: data.results,
+            totalSites: data.totalSites,
+          },
+        })
+      } finally {
+        if (seq === reqSeqRef.current) setIsLoading(false)
+      }
+    },
+    [],
+  )
+
   const navigateTo = useCallback(
     async (
       rawAddress: string,
@@ -160,6 +225,15 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
       const trimmed = rawAddress.trim().toLowerCase()
       if (!trimmed || trimmed === 'zz://home' || trimmed === 'home') {
         goHome()
+        return
+      }
+      if (trimmed === 'zz://publish' || trimmed === 'publish') {
+        openPublish()
+        return
+      }
+      if (trimmed.startsWith('zz://search')) {
+        const q = rawAddress.split('?q=')[1] ?? ''
+        await navigateToSearch(decodeURIComponent(q), leavingScrollY)
         return
       }
 
@@ -227,7 +301,7 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
         if (seq === reqSeqRef.current) setIsLoading(false)
       }
     },
-    [currentPerson, goHome, queryClient],
+    [currentPerson, goHome, navigateToSearch, openPublish, queryClient],
   )
 
   const goBack = useCallback(() => {
@@ -252,51 +326,6 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
     setHistoryOpen((prev) => !prev)
   }, [])
 
-  const navigateToSearch = useCallback(
-    async (rawQuery: string, leavingScrollY?: number) => {
-      const query = rawQuery.trim()
-      const entryId = `search-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-      const seq = ++reqSeqRef.current
-
-      dispatch({
-        type: 'PUSH',
-        leavingScrollY,
-        entry: {
-          id: entryId,
-          kind: 'search',
-          address: query
-            ? `zz://search?q=${encodeURIComponent(query)}`
-            : 'zz://search',
-          title: query ? `Search: ${query}` : 'Search',
-          query,
-          searchResults: [],
-          totalSites: 0,
-          scrollY: 0,
-        },
-      })
-
-      if (!query) {
-        setIsLoading(false)
-        return
-      }
-
-      setIsLoading(true)
-      try {
-        const data = await searchSites(query)
-        dispatch({
-          type: 'UPDATE_ENTRY',
-          entryId,
-          patch: {
-            searchResults: data.results,
-            totalSites: data.totalSites,
-          },
-        })
-      } finally {
-        if (seq === reqSeqRef.current) setIsLoading(false)
-      }
-    },
-    [],
-  )
   return (
     <BrowserContext.Provider
       value={{
@@ -305,16 +334,17 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
         canGoForward,
         isLoading,
         currentPerson,
-
         setCurrentPerson,
         historyOpen,
         toggleHistory,
+        publishInitialAddress,
+        openPublish,
         navigateTo,
+        navigateToSearch,
         goBack,
         goForward,
         goHome,
         updateScroll,
-        navigateToSearch,
       }}
     >
       {children}

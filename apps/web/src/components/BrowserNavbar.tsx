@@ -1,17 +1,11 @@
 'use client'
 
-import { SyntheticEvent, useEffect, useState } from 'react'
-import {
-  ArrowLeft,
-  ArrowRight,
-  History,
-  Home,
-  Plus,
-  Search,
-} from 'lucide-react'
-import { useBrowser } from '../context/BrowserContext'
 import { useQuery } from '@tanstack/react-query'
+import { ArrowLeft, ArrowRight, History, Home, Plus } from 'lucide-react'
+import { SyntheticEvent, useEffect, useState } from 'react'
+import { useBrowser } from '../context/BrowserContext'
 import { getPeople } from '../lib/api'
+
 export function BrowserNavbar() {
   const {
     currentEntry,
@@ -22,6 +16,7 @@ export function BrowserNavbar() {
     setCurrentPerson,
     historyOpen,
     toggleHistory,
+    openPublish,
     navigateTo,
     goBack,
     goForward,
@@ -58,7 +53,6 @@ export function BrowserNavbar() {
 
   return (
     <header className="h-14 shrink-0 bg-white border-b border-zinc-200 px-4 flex items-center justify-between gap-4">
-      {/* Left: Brand & Back / Forward / Home */}
       <div className="flex items-center gap-3 shrink-0">
         <button
           type="button"
@@ -103,36 +97,32 @@ export function BrowserNavbar() {
         </div>
       </div>
 
-      {/* Center: Working Address Bar + Placeholder Search */}
-      <div className="flex-1 flex items-center gap-2 min-w-0 max-w-3xl">
-        <form
-          onSubmit={handleAddressSubmit}
-          className="flex-1 relative min-w-0"
-        >
-          <input
-            type="text"
-            value={addressDraft}
-            onChange={(e) => setAddressDraft(e.target.value)}
-            onFocus={(e) => e.target.select()}
-            placeholder="Enter .zz address (e.g. pixelgarden.zz)"
-            aria-label="Address bar"
-            className="w-full h-9 pl-3.5 pr-24 bg-zinc-100 border border-zinc-200 rounded-lg font-mono text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-          />
-          {statusLabel && (
-            <span
-              className={`absolute right-3 top-1/2 -translate-y-1/2 text-[11px] pointer-events-none ${
-                statusLabel === 'Nowhere'
-                  ? 'text-amber-700 font-medium'
-                  : 'text-zinc-500'
-              }`}
-            >
-              {statusLabel}
-            </span>
-          )}
-        </form>
-      </div>
+      <form
+        onSubmit={handleAddressSubmit}
+        className="flex-1 relative min-w-0 max-w-2xl"
+      >
+        <input
+          type="text"
+          value={addressDraft}
+          onChange={(e) => setAddressDraft(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          placeholder="Enter .zz address (e.g. pixelgarden.zz)"
+          aria-label="Address bar"
+          className="w-full h-9 pl-3.5 pr-24 bg-zinc-100 border border-zinc-200 rounded-lg font-mono text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+        />
+        {statusLabel && (
+          <span
+            className={`absolute right-3 top-1/2 -translate-y-1/2 text-[11px] pointer-events-none ${
+              statusLabel === 'Nowhere'
+                ? 'text-amber-700 font-medium'
+                : 'text-zinc-500'
+            }`}
+          >
+            {statusLabel}
+          </span>
+        )}
+      </form>
 
-      {/* Right: Person Picker, History, Publish (wired in Steps 4 & 5) */}
       <div className="flex items-center gap-2.5 shrink-0">
         <select
           aria-label="Browsing as"
@@ -146,6 +136,7 @@ export function BrowserNavbar() {
             </option>
           ))}
         </select>
+
         <button
           type="button"
           onClick={toggleHistory}
@@ -161,7 +152,8 @@ export function BrowserNavbar() {
 
         <button
           type="button"
-          className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium whitespace-nowrap"
+          onClick={() => openPublish()}
+          className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Publish</span>

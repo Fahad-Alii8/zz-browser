@@ -7,7 +7,7 @@ import { useBrowser } from '../context/BrowserContext'
 import { getSites } from '../lib/api'
 
 export function HomeDirectoryView() {
-  const { navigateTo, navigateToSearch } = useBrowser()
+  const { navigateTo, navigateToSearch, openPublish } = useBrowser()
   const [query, setQuery] = useState('')
 
   const {
@@ -58,6 +58,7 @@ export function HomeDirectoryView() {
 
           <button
             type="button"
+            onClick={() => openPublish()}
             className="h-10 px-4 inline-flex items-center justify-center gap-1.5 bg-white border border-zinc-300 text-zinc-800 text-xs font-medium rounded-lg whitespace-nowrap hover:bg-zinc-50 shrink-0 cursor-pointer"
           >
             <FilePlus2 className="w-3.5 h-3.5" />

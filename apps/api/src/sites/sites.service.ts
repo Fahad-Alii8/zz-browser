@@ -1,7 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { Person, PersonDocument } from '../schemas/person.schema.js';
 import { Site, SiteDocument } from '../schemas/site.schema.js';
+import { SanitizeService } from './sanitize.service.js';
 
 export interface SiteSummary {
   address: string;
@@ -9,6 +16,14 @@ export interface SiteSummary {
   author: string;
   excerpt: string;
   outgoingCount: number;
+}
+
+export interface SiteDetail {
+  address: string;
+  title: string;
+  author: string;
+  sanitizedHtml: string;
+  outgoingLinks: string[];
 }
 
 export interface SearchResult {
@@ -20,18 +35,13 @@ export interface SearchResult {
   matchedIn: ('title' | 'address' | 'author' | 'body')[];
 }
 
-export interface SiteDetail {
-  address: string;
-  title: string;
-  author: string;
-  sanitizedHtml: string;
-  outgoingLinks: string[];
-}
-
 @Injectable()
 export class SitesService {
   constructor(
     @InjectModel(Site.name) private readonly siteModel: Model<SiteDocument>,
+    @InjectModel(Person.name)
+    private readonly personModel: Model<PersonDocument>,
+    private readonly sanitizeService: SanitizeService,
   ) {}
 
   async findAll(): Promise<SiteSummary[]> {
@@ -86,6 +96,72 @@ export class SitesService {
 
     return site;
   }
+
+  async createSite(input: {
+    address: string;
+    title: string;
+    html: string;
+    author: string;
+  }): Promise<SiteDetail> {
+    const address = (input.address ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/^(https?:\/\/|zz:\/\/)/, '')
+      .replace(/\/+$/, '');
+
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?\.zz$/.test(address)) {
+      throw new BadRequestException(
+        'Address must use lowercase letters, numbers, or hyphens and end in .zz',
+      );
+    }
+
+    const title = (input.title ?? '').trim();
+    if (!title || title.length > 120) {
+      throw new BadRequestException('Title is required (max 120 characters).');
+    }
+
+    const rawHtml = input.html ?? '';
+    if (!rawHtml.trim()) {
+      throw new BadRequestException('HTML body is required.');
+    }
+
+    const author = (input.author ?? '').trim();
+    const authorExists = await this.personModel.exists({ name: author });
+    if (!author || !authorExists) {
+      throw new BadRequestException(
+        'Please select a valid author from the list.',
+      );
+    }
+
+    const taken = await this.siteModel.exists({ address });
+    if (taken) {
+      throw new ConflictException(
+        `The address ${address} is already published.`,
+      );
+    }
+
+    const { sanitizedHtml, bodyText, outgoingLinks } =
+      this.sanitizeService.clean(rawHtml);
+
+    if (!sanitizedHtml.trim() && !bodyText) {
+      throw new BadRequestException(
+        'HTML contained no permitted content after sanitization.',
+      );
+    }
+
+    await this.siteModel.create({
+      address,
+      title,
+      author,
+      rawHtml,
+      sanitizedHtml,
+      bodyText,
+      outgoingLinks,
+    });
+
+    return { address, title, author, sanitizedHtml, outgoingLinks };
+  }
+
   async search(rawQuery: string): Promise<{
     query: string;
     results: SearchResult[];
@@ -134,7 +210,6 @@ export class SitesService {
         }
       }
 
-      // Build prose snippet around the first match in bodyText
       const firstIdx = terms
         .map((t) => body.indexOf(t))
         .filter((i) => i >= 0)

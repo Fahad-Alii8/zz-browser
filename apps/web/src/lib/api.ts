@@ -24,6 +24,35 @@ export async function getSiteByAddress(
   return { found: true, site: data.site }
 }
 
+export async function publishSite(payload: {
+  address: string
+  title: string
+  html: string
+  author: string
+}): Promise<SiteDetail> {
+  const res = await fetch('/api/sites', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+
+  const data = (await res.json()) as { site?: SiteDetail; message?: string }
+  if (!res.ok || !data.site) {
+    throw new Error(data.message || 'Could not publish site')
+  }
+  return data.site
+}
+
+export async function searchSites(query: string): Promise<{
+  query: string
+  results: SearchResult[]
+  totalSites: number
+}> {
+  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`)
+  if (!res.ok) throw new Error('Search failed')
+  return res.json()
+}
+
 export async function getPeople(): Promise<PersonItem[]> {
   const res = await fetch('/api/people')
   if (!res.ok) throw new Error('Failed to load people')
@@ -50,13 +79,4 @@ export async function recordVisit(payload: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
-}
-export async function searchSites(query: string): Promise<{
-  query: string
-  results: SearchResult[]
-  totalSites: number
-}> {
-  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`)
-  if (!res.ok) throw new Error('Search failed')
-  return res.json()
 }

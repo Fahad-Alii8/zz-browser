@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { useBrowser } from '../context/BrowserContext'
 import { HomeDirectoryView } from './HomeDirectoryView'
 import { NowhereView } from './NowhereView'
+import { PublishView } from './PublishView'
 import { SandboxedPageFrame } from './SandboxedPageFrame'
 import { SearchView } from './SearchView'
 
@@ -12,10 +13,22 @@ export function BrowserViewport() {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
 
   useLayoutEffect(() => {
-    if (currentEntry.kind !== 'site' && scrollContainerRef.current) {
+    if (
+      currentEntry.kind !== 'site' &&
+      currentEntry.kind !== 'publish' &&
+      scrollContainerRef.current
+    ) {
       scrollContainerRef.current.scrollTop = currentEntry.scrollY || 0
     }
   }, [currentEntry.id, currentEntry.kind, currentEntry.scrollY])
+
+  if (currentEntry.kind === 'publish') {
+    return (
+      <main className="flex-1 min-w-0 overflow-hidden bg-[#F4F4F2]">
+        <PublishView />
+      </main>
+    )
+  }
 
   if (currentEntry.kind === 'site') {
     if (isLoading && !currentEntry.site) {
